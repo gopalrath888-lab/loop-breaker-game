@@ -1,0 +1,1507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05070f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>LOOP BREAKER</title>
+<style>
+/* LOOP BREAKER - style.css */
+:root {
+  --bg: #04060d;
+  --panel: rgba(10, 16, 34, .88);
+  --line: rgba(80, 200, 255, .28);
+  --cyan: #38f0ff;
+  --mag: #ff4fd8;
+  --amber: #ffb020;
+  --red: #ff3d5a;
+  --green: #3dff9a;
+  --ink: #dff6ff;
+  --dim: #7f96b5;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
+  font-family: "Segoe UI", Roboto, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  -webkit-user-select: none; user-select: none; touch-action: manipulation; overscroll-behavior: none;
+}
+body {
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(56, 240, 255, .12), transparent 55%),
+    radial-gradient(ellipse at 90% 100%, rgba(255, 79, 216, .12), transparent 55%),
+    linear-gradient(rgba(56, 240, 255, .035) 1px, transparent 1px) 0 0 / 36px 36px,
+    linear-gradient(90deg, rgba(56, 240, 255, .035) 1px, transparent 1px) 0 0 / 36px 36px,
+    var(--bg);
+}
+svg { width: 24px; height: 24px; display: block; }
+.hidden { display: none !important; }
+
+#app { position: fixed; inset: 0; }
+.screen { position: absolute; inset: 0; }
+
+/* ------------------------------------------------ game layout */
+#game-screen {
+  display: flex; flex-direction: column;
+  padding: calc(8px + var(--safe-t)) 10px calc(8px + var(--safe-b));
+  gap: 6px; max-width: 980px; margin: 0 auto;
+}
+#topbar { display: flex; align-items: center; gap: 6px; }
+#lvl-title { display: flex; flex-direction: column; line-height: 1.1; margin-left: 4px; min-width: 0; flex: 1 1 auto; }
+#lvl-num { font-size: 10px; letter-spacing: .25em; color: var(--dim); }
+#lvl-name { font-size: 16px; letter-spacing: .08em; color: var(--cyan); text-shadow: 0 0 12px rgba(56, 240, 255, .55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spacer { flex: 0 0 0; }
+
+.ib {
+  width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 12px;
+  border: 1px solid var(--line); background: rgba(12, 22, 44, .8); color: var(--ink); cursor: pointer;
+  transition: transform .08s, background .15s, box-shadow .15s;
+}
+.ib:hover { background: rgba(30, 60, 100, .8); box-shadow: 0 0 14px rgba(56, 240, 255, .35); }
+.ib:active { transform: scale(.92); }
+.ib.accent { color: var(--cyan); border-color: rgba(56, 240, 255, .6); }
+.ib.off { color: var(--dim); }
+
+#hud { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.stat {
+  background: rgba(10, 18, 38, .75); border: 1px solid var(--line); border-radius: 10px;
+  padding: 5px 4px; text-align: center; min-width: 0;
+}
+.stat span { display: block; font-size: 9px; letter-spacing: .22em; color: var(--dim); }
+.stat b { font-size: 17px; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.stat b.bump { animation: bump .3s; }
+@keyframes bump { 40% { transform: scale(1.25); color: var(--cyan); } }
+
+#timeline { display: flex; gap: 2px; height: 10px; padding: 0 1px; }
+#timeline i {
+  flex: 1; border-radius: 2px; background: rgba(120, 160, 220, .16); transition: background .12s, box-shadow .12s;
+}
+#timeline i.done { background: rgba(56, 240, 255, .65); }
+#timeline i.now { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+#timeline.warn i.now, #timeline.warn i.done:last-of-type { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+#timeline.final i.done { background: rgba(255, 176, 32, .7); }
+
+#hint { font-size: 12.5px; color: var(--dim); text-align: center; min-height: 17px; line-height: 1.3; padding: 0 4px; }
+
+#stage {
+  position: relative; flex: 1; min-height: 0; border-radius: 16px;
+  border: 1px solid var(--line); background: rgba(3, 7, 18, .55);
+  box-shadow: inset 0 0 50px rgba(56, 240, 255, .06), 0 0 30px rgba(0, 0, 0, .5);
+  touch-action: none; overflow: hidden;
+}
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#toast {
+  position: absolute; left: 50%; top: 10px; transform: translate(-50%, -8px); opacity: 0;
+  padding: 7px 16px; border-radius: 999px; font-size: 13px; letter-spacing: .14em; font-weight: 700; white-space: nowrap;
+  background: rgba(8, 12, 28, .92); border: 1px solid var(--line); pointer-events: none; transition: opacity .18s, transform .18s;
+  max-width: 94%; overflow: hidden; text-overflow: ellipsis;
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+#toast.bad { color: var(--red); border-color: rgba(255, 61, 90, .7); box-shadow: 0 0 18px rgba(255, 61, 90, .35); }
+#toast.good { color: var(--green); border-color: rgba(61, 255, 154, .7); }
+#toast.info { color: var(--mag); border-color: rgba(255, 79, 216, .6); }
+
+#controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 2px; }
+#dpad {
+  display: grid; grid-template-columns: repeat(3, 62px); grid-template-rows: repeat(3, 56px); gap: 5px;
+  grid-template-areas: ". u ." "l w r" ". d .";
+}
+#pad-u { grid-area: u; } #pad-l { grid-area: l; } #pad-w { grid-area: w; } #pad-r { grid-area: r; } #pad-d { grid-area: d; }
+.pad {
+  border-radius: 14px; border: 1px solid var(--line); background: linear-gradient(180deg, rgba(20, 36, 70, .9), rgba(10, 18, 40, .9));
+  color: var(--cyan); display: grid; place-items: center; cursor: pointer; touch-action: none;
+  transition: transform .06s, background .1s; padding: 0;
+}
+.pad svg { width: 26px; height: 26px; }
+.pad:active, .pad.down { transform: scale(.92); background: rgba(56, 240, 255, .25); }
+.pad.wait { color: var(--dim); }
+.echo-btn {
+  flex: 1; max-width: 230px; min-height: 100px; border-radius: 18px; cursor: pointer; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 2px; color: #fff; font-weight: 800; letter-spacing: .2em; font-size: 16px;
+  border: 1px solid rgba(255, 79, 216, .7); background: linear-gradient(160deg, rgba(255, 79, 216, .32), rgba(120, 40, 180, .32));
+  box-shadow: 0 0 22px rgba(255, 79, 216, .25); touch-action: none; transition: transform .08s, opacity .2s;
+}
+.echo-btn svg { width: 28px; height: 28px; color: var(--mag); }
+.echo-btn small { font-size: 10px; letter-spacing: .12em; color: #e9b8ff; font-weight: 500; }
+.echo-btn:active { transform: scale(.95); }
+.echo-btn:disabled { opacity: .35; cursor: not-allowed; box-shadow: none; }
+
+/* ------------------------------------------------ overlays / panels */
+.overlay {
+  display: grid; place-items: center; padding: 14px; z-index: 5;
+  background: radial-gradient(ellipse at center, rgba(4, 6, 13, .72), rgba(4, 6, 13, .94));
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); overflow-y: auto;
+}
+#title-screen { background: radial-gradient(ellipse at 50% 30%, rgba(30, 20, 80, .55), rgba(4, 6, 13, .97) 70%); }
+.panel {
+  width: min(380px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 22px 20px;
+  display: flex; flex-direction: column; gap: 10px; text-align: center; max-height: 100%;
+  box-shadow: 0 0 60px rgba(56, 240, 255, .12), inset 0 0 40px rgba(56, 240, 255, .04);
+  animation: pop .22s ease-out;
+}
+.panel.wide { width: min(560px, 100%); }
+@keyframes pop { from { transform: scale(.94); opacity: 0; } }
+.panel h2 { margin: 0; letter-spacing: .22em; font-size: 22px; color: var(--cyan); text-shadow: 0 0 16px rgba(56, 240, 255, .5); }
+.sub { margin: 0; color: var(--dim); font-size: 13px; }
+.kicker { font-size: 11px; letter-spacing: .35em; color: var(--mag); }
+.foot { margin: 4px 0 0; font-size: 12px; color: var(--dim); letter-spacing: .08em; }
+
+.logo { display: flex; flex-direction: column; line-height: .95; font-weight: 900; font-style: italic; margin: 4px 0 2px; }
+.logo span:first-child { font-size: 54px; letter-spacing: .12em; color: var(--cyan); text-shadow: 0 0 24px rgba(56, 240, 255, .7), 0 0 2px #fff; }
+.logo span:last-child {
+  font-size: 40px; letter-spacing: .08em;
+  background: linear-gradient(90deg, var(--mag), var(--amber)); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 14px rgba(255, 79, 216, .55));
+}
+.tag { margin: 0 0 8px; color: var(--dim); font-size: 13px; letter-spacing: .06em; }
+
+.btn {
+  border: 1px solid var(--line); background: rgba(14, 26, 54, .85); color: var(--ink); border-radius: 14px; padding: 13px 16px; cursor: pointer;
+  font-size: 14px; font-weight: 700; letter-spacing: .2em; transition: transform .08s, background .15s, box-shadow .15s; font-family: inherit;
+}
+.btn:hover { background: rgba(30, 60, 110, .85); box-shadow: 0 0 16px rgba(56, 240, 255, .3); }
+.btn:active { transform: scale(.97); }
+.btn.big { padding: 17px 16px; font-size: 18px; }
+.btn.small { padding: 9px 12px; font-size: 11px; }
+.btn.primary { background: linear-gradient(135deg, rgba(56, 240, 255, .35), rgba(90, 120, 255, .35)); border-color: rgba(56, 240, 255, .8); color: #fff; box-shadow: 0 0 20px rgba(56, 240, 255, .25); }
+.btn.danger { border-color: rgba(255, 61, 90, .7); color: #ff8fa0; }
+.row { display: flex; gap: 8px; justify-content: space-between; align-items: center; margin-top: 6px; }
+.row .btn { flex: 1; }
+
+#level-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0; }
+.lv {
+  position: relative; aspect-ratio: 1 / 1.05; border-radius: 14px; border: 1px solid var(--line); background: rgba(14, 26, 54, .85);
+  color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-family: inherit; padding: 2px;
+}
+.lv b { font-size: 22px; }
+.lv small { font-size: 8.5px; letter-spacing: .08em; color: var(--dim); max-width: 95%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv .st { display: flex; gap: 1px; height: 12px; }
+.lv .st svg { width: 11px; height: 11px; color: rgba(120, 150, 200, .3); }
+.lv .st svg.on { color: var(--amber); filter: drop-shadow(0 0 4px rgba(255, 176, 32, .7)); }
+.lv.done { border-color: rgba(61, 255, 154, .45); }
+.lv.cur { border-color: var(--cyan); box-shadow: 0 0 16px rgba(56, 240, 255, .45); }
+.lv:hover:not(:disabled) { background: rgba(30, 60, 110, .85); }
+.lv:disabled { opacity: .4; cursor: not-allowed; }
+.lv:disabled b { display: none; }
+.lv .lk { color: var(--dim); }
+.lv .lk svg { width: 22px; height: 22px; }
+
+.rules { text-align: left; margin: 4px 0; padding-left: 18px; font-size: 13.5px; line-height: 1.45; color: #c3d6ee; }
+.rules li { margin-bottom: 6px; }
+.rules b { color: #fff; }
+.c-echo { color: var(--mag); font-weight: 700; } .c-plate { color: var(--amber); font-weight: 700; }
+.c-door { color: var(--green); font-weight: 700; } .c-red { color: var(--red); font-weight: 700; }
+.howto { max-height: 100%; overflow-y: auto; }
+.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; font-size: 12px; color: var(--dim); text-align: left; margin-bottom: 4px; }
+kbd { background: rgba(56, 240, 255, .12); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; font-family: inherit; font-size: 11px; color: var(--cyan); }
+
+.stars { display: flex; justify-content: center; gap: 6px; margin: 2px 0; }
+.stars svg { width: 46px; height: 46px; color: rgba(120, 150, 200, .25); transform: scale(.4); opacity: 0; }
+.stars svg.on { color: var(--amber); filter: drop-shadow(0 0 10px rgba(255, 176, 32, .8)); animation: starIn .45s forwards; }
+.stars svg.off { transform: scale(1); opacity: 1; }
+@keyframes starIn { 60% { transform: scale(1.35); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+.result { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.result div { background: rgba(8, 14, 32, .8); border: 1px solid var(--line); border-radius: 10px; padding: 7px; }
+.result div.big { grid-column: 1 / -1; }
+.result span { display: block; font-size: 9px; letter-spacing: .25em; color: var(--dim); }
+.result b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.result .big b { font-size: 30px; color: var(--cyan); text-shadow: 0 0 14px rgba(56, 240, 255, .5); }
+.newbest { margin: 0; color: var(--amber); font-weight: 800; letter-spacing: .3em; font-size: 13px; animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: .45; } }
+
+/* ------------------------------------------------ responsive */
+@media (max-width: 400px) {
+  #lvl-name { font-size: 14px; letter-spacing: .04em; }
+  .ib { width: 38px; height: 38px; } #topbar { gap: 5px; }
+  #dpad { grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(3, 50px); }
+  .logo span:first-child { font-size: 44px; } .logo span:last-child { font-size: 33px; }
+  .stat b { font-size: 15px; }
+}
+@media (max-height: 660px) and (orientation: portrait) {
+  #dpad { grid-template-columns: repeat(3, 54px); grid-template-rows: repeat(3, 46px); gap: 4px; }
+  .echo-btn { min-height: 86px; }
+  #hint { display: none; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  #game-screen {
+    display: grid; grid-template-columns: 1fr 210px; grid-template-rows: auto auto auto auto 1fr; column-gap: 12px; row-gap: 4px;
+    padding-left: calc(10px + env(safe-area-inset-left, 0px)); padding-right: calc(10px + env(safe-area-inset-right, 0px));
+  }
+  #topbar { grid-column: 1 / -1; grid-row: 1; }
+  #hud { grid-column: 1; grid-row: 2; } #timeline { grid-column: 1; grid-row: 3; }
+  #hint { display: none; }
+  .stat { padding: 2px 4px; } .stat b { font-size: 15px; } .stat span { font-size: 8px; }
+  #timeline { height: 7px; }
+  #stage { grid-column: 1; grid-row: 5; }
+  #controls { grid-column: 2; grid-row: 2 / 6; flex-direction: column; justify-content: center; }
+  #dpad { grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(3, 46px); gap: 4px; }
+  .echo-btn { min-height: 62px; width: 100%; max-width: none; flex: none; }
+  .echo-btn small { display: none; }
+  .logo span:first-child { font-size: 38px; } .logo span:last-child { font-size: 28px; }
+  .panel { padding: 14px; gap: 7px; } .btn { padding: 10px 14px; } .btn.big { padding: 12px; }
+  .stars svg { width: 34px; height: 34px; }
+}
+@media (hover: none) { .ib:hover, .btn:hover { box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { .panel, .newbest, .stars svg.on { animation: none; } .stars svg.on { transform: scale(1); opacity: 1; } }
+
+</style>
+</head>
+<body>
+
+<!-- icon sprites (inline SVG, no external assets) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4v4h4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 4v5h-5M20 12a8 8 0 0 1-14 5.3M4 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-echo" viewBox="0 0 24 24"><path d="M4 6l7 6-7 6zM13 6l7 6-7 6z" fill="currentColor"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 5l8 11H4z" fill="currentColor"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 19L4 8h16z" fill="currentColor"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M5 12l11-8v16z" fill="currentColor"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M19 12L8 4v16z" fill="currentColor"/></symbol>
+  <symbol id="i-wait" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.8l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.7 6.1 20.8l1.2-6.5L2.5 9.7l6.6-.9z" fill="currentColor"/></symbol>
+</svg>
+
+<div id="app">
+
+  <!-- ======================= GAME ======================= -->
+  <div id="game-screen" class="screen hidden">
+    <header id="topbar">
+      <button class="ib" id="btn-menu" title="Levels" aria-label="Levels"><svg><use href="#i-menu"/></svg></button>
+      <div id="lvl-title"><span id="lvl-num">LEVEL 1</span><b id="lvl-name">FIRST ECHO</b></div>
+      <div class="spacer"></div>
+      <button class="ib" id="btn-retry" title="Retry this loop (R)" aria-label="Retry loop"><svg><use href="#i-retry"/></svg></button>
+      <button class="ib" id="btn-reset" title="Restart level (Shift+R)" aria-label="Restart level"><svg><use href="#i-reset"/></svg></button>
+      <button class="ib" id="btn-sound" title="Sound (M)" aria-label="Sound"><svg><use href="#i-sound"/></svg></button>
+      <button class="ib accent" id="btn-pause" title="Pause (P / Esc)" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+    </header>
+
+    <section id="hud">
+      <div class="stat"><span>LOOP</span><b id="st-loop">1/2</b></div>
+      <div class="stat"><span>MOVES</span><b id="st-moves">0</b></div>
+      <div class="stat"><span>FAILS</span><b id="st-fails">0</b></div>
+      <div class="stat"><span>SCORE</span><b id="st-score">0</b></div>
+      <div class="stat"><span>BEST</span><b id="st-best">-</b></div>
+    </section>
+    <div id="timeline" aria-label="Loop timeline"></div>
+    <div id="hint"></div>
+
+    <div id="stage"><canvas id="cv"></canvas><div id="toast"></div></div>
+
+    <footer id="controls">
+      <div id="dpad">
+        <button class="pad" data-dir="U" id="pad-u" aria-label="Up"><svg><use href="#i-up"/></svg></button>
+        <button class="pad" data-dir="L" id="pad-l" aria-label="Left"><svg><use href="#i-left"/></svg></button>
+        <button class="pad wait" data-dir="W" id="pad-w" aria-label="Wait"><svg><use href="#i-wait"/></svg></button>
+        <button class="pad" data-dir="R" id="pad-r" aria-label="Right"><svg><use href="#i-right"/></svg></button>
+        <button class="pad" data-dir="D" id="pad-d" aria-label="Down"><svg><use href="#i-down"/></svg></button>
+      </div>
+      <button id="btn-echo" class="echo-btn"><svg><use href="#i-echo"/></svg><span>ECHO</span><small>end loop now</small></button>
+    </footer>
+  </div>
+
+  <!-- ======================= TITLE ======================= -->
+  <div id="title-screen" class="screen overlay">
+    <div class="panel title-panel">
+      <div class="logo" aria-label="Loop Breaker"><span>LOOP</span><span>BREAKER</span></div>
+      <p class="tag">Your past self is chasing you. Break the loop.</p>
+      <button class="btn big primary" id="btn-play">PLAY</button>
+      <button class="btn" id="btn-levels">LEVELS</button>
+      <button class="btn" id="btn-howto">HOW TO PLAY</button>
+      <button class="btn small" id="btn-title-sound">SOUND: ON</button>
+      <p class="foot" id="title-foot"></p>
+    </div>
+  </div>
+
+  <!-- ======================= LEVEL SELECT ======================= -->
+  <div id="levels-screen" class="screen overlay hidden">
+    <div class="panel wide">
+      <h2>SELECT LEVEL</h2>
+      <p class="sub" id="levels-total"></p>
+      <div id="level-grid"></div>
+      <div class="row">
+        <button class="btn" id="btn-levels-back">BACK</button>
+        <button class="btn danger small" id="btn-wipe">RESET PROGRESS</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= HOW TO PLAY ======================= -->
+  <div id="howto-screen" class="screen overlay hidden">
+    <div class="panel wide howto">
+      <h2>HOW TO PLAY</h2>
+      <ul class="rules">
+        <li><b>Reach the exit portal.</b> Each move (or wait) is one step of time.</li>
+        <li>After <b>N steps</b> (or when you press <b>ECHO</b>) the loop ends. Your path becomes an <span class="c-echo">ECHO</span> and you restart.</li>
+        <li>The echo repeats your old moves in sync with you. <b>Touching it = fail.</b></li>
+        <li>An echo standing on a <span class="c-plate">plate</span> holds the matching <span class="c-door">door</span> open.</li>
+        <li><span class="c-red">Spikes</span> always kill. <span class="c-red">Pulse tiles</span> glow red when they will be deadly on your next step.</li>
+        <li>Never wait inside a door while it closes. Bumping a wall costs nothing.</li>
+        <li>The last loop is your final try - reach the exit before the steps run out.</li>
+      </ul>
+      <div class="keys">
+        <div><kbd>←↑↓→</kbd> / <kbd>WASD</kbd> move</div>
+        <div><kbd>Space</kbd> wait</div>
+        <div><kbd>Enter</kbd> / <kbd>E</kbd> echo now</div>
+        <div><kbd>R</kbd> retry loop</div>
+        <div><kbd>Shift+R</kbd> restart level</div>
+        <div><kbd>P</kbd> / <kbd>Esc</kbd> pause &nbsp; <kbd>M</kbd> sound</div>
+        <div>Touch: swipe the board or use the pad</div>
+      </div>
+      <button class="btn primary" id="btn-howto-back">GOT IT</button>
+    </div>
+  </div>
+
+  <!-- ======================= PAUSE ======================= -->
+  <div id="pause-screen" class="screen overlay hidden">
+    <div class="panel">
+      <h2>PAUSED</h2>
+      <button class="btn big primary" id="btn-resume">RESUME</button>
+      <button class="btn" id="btn-pause-retry">RETRY LOOP</button>
+      <button class="btn" id="btn-pause-reset">RESTART LEVEL</button>
+      <button class="btn" id="btn-pause-howto">HOW TO PLAY</button>
+      <button class="btn" id="btn-pause-levels">LEVEL SELECT</button>
+      <button class="btn small" id="btn-pause-sound">SOUND: ON</button>
+      <button class="btn small" id="btn-pause-trails">ECHO TRAILS: ON</button>
+    </div>
+  </div>
+
+  <!-- ======================= WIN ======================= -->
+  <div id="win-screen" class="screen overlay hidden">
+    <div class="panel">
+      <div class="kicker">LEVEL COMPLETE</div>
+      <h2 id="win-title">LOOP BROKEN</h2>
+      <div class="stars" id="win-stars"></div>
+      <div class="result">
+        <div><span>MOVES</span><b id="win-moves">0</b></div>
+        <div><span>PAR</span><b id="win-par">0</b></div>
+        <div><span>FAILS</span><b id="win-fails">0</b></div>
+        <div class="big"><span>SCORE</span><b id="win-score">0</b></div>
+        <div><span>BEST</span><b id="win-best">0</b></div>
+      </div>
+      <p class="newbest hidden" id="win-newbest">NEW BEST!</p>
+      <button class="btn big primary" id="btn-next">NEXT LEVEL</button>
+      <button class="btn" id="btn-replay">REPLAY</button>
+      <button class="btn" id="btn-win-levels">LEVELS</button>
+    </div>
+  </div>
+
+  <!-- ======================= FINAL ======================= -->
+  <div id="final-screen" class="screen overlay hidden">
+    <div class="panel">
+      <div class="kicker">ALL 12 LEVELS CLEARED</div>
+      <h2>TIME IS FREE</h2>
+      <p class="sub">You broke every loop.</p>
+      <div class="result"><div class="big"><span>TOTAL SCORE</span><b id="final-score">0</b></div><div><span>STARS</span><b id="final-stars">0</b></div></div>
+      <button class="btn big primary" id="btn-final-levels">LEVELS</button>
+      <button class="btn" id="btn-final-title">TITLE</button>
+    </div>
+  </div>
+
+  <!-- ======================= CONFIRM ======================= -->
+  <div id="confirm-screen" class="screen overlay hidden">
+    <div class="panel">
+      <h2>ERASE PROGRESS?</h2>
+      <p class="sub">All unlocked levels, stars and scores will be deleted.</p>
+      <button class="btn danger" id="btn-confirm-yes">YES, ERASE</button>
+      <button class="btn primary" id="btn-confirm-no">CANCEL</button>
+    </div>
+  </div>
+</div>
+
+<noscript><p style="color:#fff;padding:20px">LOOP BREAKER needs JavaScript.</p></noscript>
+<script>
+/* ===========================================================================
+   LOOP BREAKER  -  engine.js
+   Pure rules of the time-loop puzzle. No DOM, no canvas, no randomness.
+   Used by the browser game AND by the Node test / solver tools.
+
+   RULES (turn based)
+   - Every accepted move (U/D/L/R or W = wait) advances time by one step.
+   - A loop lasts `loop` steps. When the step counter reaches `loop`
+     the recorded path becomes an ECHO (ghost) and you restart at S.
+   - Echoes replay their path in lock-step with you.
+   - Touching an echo (same cell, or swapping cells with it) = fail.
+   - An echo standing on a plate holds every door of that colour open.
+   - Spikes always kill. Pulse tiles ('1' / '2') kill on odd / even steps.
+   - Standing inside a door when it closes crushes you.
+   - Moving into a wall or a closed door is ignored (no time passes).
+   - Reach E to win. In the final loop, running out of steps is a fail.
+   =========================================================================== */
+(function (root) {
+  'use strict';
+
+  var T = { FLOOR: 0, WALL: 1, SPIKE: 2, PULSE_ODD: 3, PULSE_EVEN: 4, PLATE: 5, DOOR: 6 };
+  var DIRS = { U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0], W: [0, 0] };
+
+  /* ---------- level parsing ------------------------------------------------ */
+  function parseLevel(def) {
+    var rows = def.rows, h = rows.length, w = rows[0].length;
+    var tile = new Uint8Array(w * h);
+    var color = new Int8Array(w * h);
+    var plates = [[], [], []];
+    var doors = [[], [], []];
+    var start = -1, exit = -1, i, x, y, ch;
+    for (i = 0; i < color.length; i++) color[i] = -1;
+
+    for (y = 0; y < h; y++) {
+      if (rows[y].length !== w) {
+        throw new Error('Level "' + def.name + '": row ' + y + ' has width ' + rows[y].length + ', expected ' + w);
+      }
+      for (x = 0; x < w; x++) {
+        ch = rows[y].charAt(x);
+        i = y * w + x;
+        if (ch === '#') tile[i] = T.WALL;
+        else if (ch === '.') tile[i] = T.FLOOR;
+        else if (ch === 'S') { if (start >= 0) throw new Error('Two starts in "' + def.name + '"'); start = i; }
+        else if (ch === 'E') { if (exit >= 0) throw new Error('Two exits in "' + def.name + '"'); exit = i; }
+        else if (ch === '^') tile[i] = T.SPIKE;
+        else if (ch === '1') tile[i] = T.PULSE_ODD;
+        else if (ch === '2') tile[i] = T.PULSE_EVEN;
+        else if (ch >= 'a' && ch <= 'c') { tile[i] = T.PLATE; color[i] = ch.charCodeAt(0) - 97; plates[color[i]].push(i); }
+        else if (ch >= 'A' && ch <= 'C') { tile[i] = T.DOOR; color[i] = ch.charCodeAt(0) - 65; doors[color[i]].push(i); }
+        else throw new Error('Unknown tile "' + ch + '" in "' + def.name + '" at ' + x + ',' + y);
+      }
+    }
+    if (start < 0 || exit < 0) throw new Error('Level "' + def.name + '" needs S and E');
+    return {
+      name: def.name, hint: def.hint || '', rows: rows,
+      w: w, h: h, tile: tile, color: color, plates: plates, doors: doors,
+      start: start, exit: exit,
+      loop: def.loop, maxLoops: def.maxLoops, par: def.par || 0
+    };
+  }
+
+  /* ---------- scoring ------------------------------------------------------ */
+  function score(level, moves, fails) {
+    var over = Math.max(0, moves - level.par);
+    var s = 1000 - over * 10 - fails * 60 + (fails === 0 ? 150 : 0);
+    return Math.max(100, s);
+  }
+  function stars(level, moves, fails) {
+    if (fails === 0 && moves <= level.par) return 3;
+    return score(level, moves, fails) >= 700 ? 2 : 1;
+  }
+
+  /* ---------- the game ----------------------------------------------------- */
+  function Game(level) {
+    this.level = level;
+    this.reset();
+  }
+
+  /* Full restart of the level: all echoes removed. */
+  Game.prototype.reset = function () {
+    this.ghosts = [];          // each: array(loop+1) of cell indexes, one per step
+    this.loopIdx = 0;          // 0-based number of the current loop
+    this.committedMoves = 0;   // moves already stored inside echoes
+    this.fails = 0;
+    this._begin();
+  };
+
+  Game.prototype._begin = function () {
+    this.pos = this.level.start;
+    this.step = 0;
+    this.path = [this.pos];
+    this.moves = this.committedMoves;
+    this.status = 'play';      // play | dead | won
+    this.cause = '';
+  };
+
+  /* Restart the CURRENT loop only (echoes are kept). */
+  Game.prototype.retryLoop = function () {
+    if (this.status === 'won') return;
+    this._begin();
+  };
+
+  Game.prototype.isFinalLoop = function () {
+    return this.loopIdx >= this.level.maxLoops - 1;
+  };
+
+  /* Is a door of colour c held open by an echo at the given step? */
+  Game.prototype.doorOpenAt = function (c, step) {
+    var pl = this.level.plates[c], p, g;
+    for (p = 0; p < pl.length; p++) {
+      for (g = 0; g < this.ghosts.length; g++) {
+        if (this.ghosts[g][step] === pl[p]) return true;
+      }
+    }
+    return false;
+  };
+
+  /* Door state for drawing: echoes OR the player standing on a plate. */
+  Game.prototype.doorOpenNow = function (c) {
+    if (this.doorOpenAt(c, this.step)) return true;
+    return this.level.tile[this.pos] === T.PLATE && this.level.color[this.pos] === c;
+  };
+
+  /* Would a pulse tile be deadly if something is standing on it after the next step? */
+  Game.prototype.laserArmed = function (cell) {
+    var t = this.level.tile[cell], s = this.step + 1;
+    return (t === T.PULSE_ODD && (s & 1) === 1) || (t === T.PULSE_EVEN && (s & 1) === 0);
+  };
+
+  /* Apply one move. dir: 'U' 'D' 'L' 'R' 'W'. Returns an event object. */
+  Game.prototype.move = function (dir) {
+    var L = this.level;
+    if (this.status !== 'play') return { type: 'none' };
+    var d = DIRS[dir];
+    if (!d) return { type: 'none' };
+
+    var from = this.pos;
+    var to = from;
+    var isWait = (d[0] === 0 && d[1] === 0);
+
+    if (!isWait) {
+      var nx = (from % L.w) + d[0];
+      var ny = ((from / L.w) | 0) + d[1];
+      if (nx < 0 || ny < 0 || nx >= L.w || ny >= L.h) return { type: 'blocked', from: from, dir: dir };
+      to = ny * L.w + nx;
+      var tt = L.tile[to];
+      if (tt === T.WALL) return { type: 'blocked', from: from, dir: dir };
+      if (tt === T.DOOR && !this.doorOpenAt(L.color[to], this.step + 1)) {
+        return { type: 'blocked', from: from, dir: dir, door: true };
+      }
+    }
+
+    /* the step is accepted: time passes */
+    var step = ++this.step;
+    this.pos = to;
+    this.path.push(to);
+    this.moves++;
+
+    var base = { from: from, to: to, wait: isWait, step: step };
+    var g, t;
+
+    /* echo collision (same cell, or swapping places) */
+    for (g = 0; g < this.ghosts.length; g++) {
+      var gp = this.ghosts[g];
+      if (gp[step] === to || (gp[step] === from && gp[step - 1] === to)) {
+        return this._die('echo', base);
+      }
+    }
+
+    /* hazards */
+    t = L.tile[to];
+    if (t === T.SPIKE) return this._die('spikes', base);
+    if (t === T.PULSE_ODD && (step & 1) === 1) return this._die('laser', base);
+    if (t === T.PULSE_EVEN && (step & 1) === 0) return this._die('laser', base);
+    if (t === T.DOOR && !this.doorOpenAt(L.color[to], step)) return this._die('crush', base);
+
+    /* exit */
+    if (to === L.exit) {
+      this.status = 'won';
+      base.type = 'won';
+      return base;
+    }
+
+    /* end of the loop */
+    if (step >= L.loop) {
+      if (!this.isFinalLoop()) {
+        this.ghosts.push(this.path.slice());
+        this.committedMoves = this.moves;
+        this.loopIdx++;
+        this._begin();
+        base.type = 'loop';
+        return base;
+      }
+      return this._die('time', base);
+    }
+
+    base.type = 'moved';
+    return base;
+  };
+
+  Game.prototype._die = function (cause, base) {
+    this.status = 'dead';
+    this.cause = cause;
+    this.fails++;
+    base.type = 'dead';
+    base.cause = cause;
+    return base;
+  };
+
+  /* ---------- headless replay (tests / solver) ----------------------------- */
+  /* loops: array of strings like "RRDDW". Non-final strings shorter than the
+     loop length are padded with waits (== the in-game ECHO button).        */
+  function replay(def, loops) {
+    var level = def.tile ? def : parseLevel(def);
+    var g = new Game(level), i, k, r, log = [];
+    for (i = 0; i < loops.length; i++) {
+      var s = loops[i], last = (i === loops.length - 1);
+      for (k = 0; k < s.length; k++) {
+        r = g.move(s[k]);
+        if (r.type === 'blocked' || r.type === 'dead' || r.type === 'none') {
+          return { ok: false, reason: r.type + (r.cause ? ':' + r.cause : ''), loop: i, index: k, game: g };
+        }
+        if (r.type === 'won' && !last) return { ok: false, reason: 'won early', loop: i, index: k, game: g };
+        if (r.type === 'loop' && k !== s.length - 1) return { ok: false, reason: 'string too long', loop: i, game: g };
+      }
+      if (!last) {
+        var guard = 0;
+        while (g.loopIdx === i && guard++ < 500) {
+          r = g.move('W');
+          if (r.type === 'dead') return { ok: false, reason: 'dead while echoing:' + r.cause, loop: i, game: g };
+        }
+      }
+    }
+    return { ok: g.status === 'won', reason: g.status, moves: g.moves, fails: g.fails, game: g };
+  }
+
+  var api = {
+    T: T, DIRS: DIRS, parseLevel: parseLevel, Game: Game,
+    score: score, stars: stars, replay: replay
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  } else {
+    root.LB = root.LB || {};
+    root.LB.Engine = api;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* LOOP BREAKER - levels.js
+   # wall  . floor  S start  E exit  ^ spikes
+   1 = pulse trap deadly on ODD steps   2 = pulse trap deadly on EVEN steps
+   a b c = pressure plates   A B C = doors (open while an echo stands on a same-letter plate) */
+(function (root) {
+  'use strict';
+  var LEVELS = [
+    { name: 'FIRST ECHO', hint: 'Step on the plate, then press ECHO. Your echo will hold the door open.', loop: 9, maxLoops: 2, par: 16, rows: [
+      '#######','#..E..#','###A###','#.....#','#.....#','#.a...#','#.....#','#..S..#','#######'] },
+    { name: 'NEAR MISS', hint: 'Echoes walk your old path. Never touch one - wait a step to let it pass.', loop: 13, maxLoops: 2, par: 24, rows: [
+      '#########','#a..#..E#','#...A...#','###.#####','###.#####','###.#####','###S#####','#########'] },
+    { name: 'SPIKE PIT', hint: 'Spikes always kill. The plate sits in a pit - your echo will block it.', loop: 12, maxLoops: 2, par: 22, rows: [
+      '#######','#..E..#','###A###','#^^.^^#','#.....#','#.^^^.#','#.^a^.#','#..S..#','#######'] },
+    { name: 'PULSE LANE', hint: 'Red pulse tiles are deadly on alternating steps. Find the rhythm.', loop: 13, maxLoops: 2, par: 25, rows: [
+      '#########','#a..#..E#','#...A...#','###1#####','###2#####','###1#####','##.S.####','#########'] },
+    { name: 'TWO WINDOWS', hint: 'One echo can visit both plates. Doors only stay open while it stands there.', loop: 12, maxLoops: 2, par: 23, rows: [
+      '#########','#...E...#','####B####','#.......#','####A####','#a.....b#','#...S...#','#########'] },
+    { name: 'RELAY', hint: 'Echo two can use the door that echo one holds open. Three loops.', loop: 11, maxLoops: 3, par: 31, rows: [
+      '#######','#.....#','#..E..#','###B###','#b....#','#.....#','###A###','#a....#','#...S.#','#######'] },
+    { name: 'STROBE HALL', hint: 'In the strobe hall you cannot stand still. Keep moving.', loop: 11, maxLoops: 2, par: 21, rows: [
+      '#########','#...E...#','####A####','#a......#','#1212121#','#2121212#','#1212121#','#.......#','#...S...#','#########'] },
+    { name: 'LASER RELAY', hint: 'A relay with a pulse tile in the way. Mind the parity.', loop: 9, maxLoops: 3, par: 26, rows: [
+      '#######','#..E..#','###B###','#b.1..#','###A###','#a....#','#..S..#','#######'] },
+    { name: 'THORN TOUR', hint: 'Spikes stretch your echo\'s tour. Plan both windows.', loop: 11, maxLoops: 2, par: 21, rows: [
+      '#######','#..E..#','###B###','#.....#','###A###','#a^.^b#','#..S..#','#######'] },
+    { name: 'CLOCKWORK', hint: 'Doors, tours and pulses. Everything has a timetable.', loop: 10, maxLoops: 3, par: 27, rows: [
+      '#########','#...E...#','####B####','#.1.2.1.#','####A####','#a..2..b#','#...S...#','#########'] },
+    { name: 'DOUBLE RELAY', hint: 'Chain the echoes. Every loop must count.', loop: 10, maxLoops: 3, par: 29, rows: [
+      '#######','#..E..#','###B###','#b.2..#','#.....#','###A###','#a^.^.#','#..S..#','#######'] },
+    { name: 'LOOP BREAKER', hint: 'Three doors, four loops. Break the loop.', loop: 15, maxLoops: 4, par: 60, rows: [
+      '#########','#...E...#','####C####','#c..2..1#','####B####','#b..1..2#','####A####','#a......#','#...S...#','#########'] }
+  ];
+  root.LB = root.LB || {};
+  root.LB.LEVELS = LEVELS;
+  if (typeof module !== 'undefined' && module.exports) module.exports = LEVELS;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* LOOP BREAKER - audio.js : all sound effects are synthesised with WebAudio (no files). */
+(function (root) {
+  'use strict';
+  var ctx = null, master = null, enabled = true, noiseBuf = null;
+
+  function ensure() {
+    if (ctx) return ctx;
+    var AC = root.AudioContext || root.webkitAudioContext;
+    if (!AC) return null;
+    try {
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = 0.5;
+      master.connect(ctx.destination);
+      var len = ctx.sampleRate * 0.6, b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      noiseBuf = b;
+    } catch (e) { ctx = null; }
+    return ctx;
+  }
+
+  /* must be called from a user gesture (mobile browsers) */
+  function unlock() {
+    var c = ensure();
+    if (c && c.state === 'suspended') { try { c.resume(); } catch (e) {} }
+  }
+
+  function tone(type, f0, f1, dur, vol, delay) {
+    var c = ensure(); if (!c || !enabled) return;
+    var t = c.currentTime + (delay || 0);
+    var o = c.createOscillator(), g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(master);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+
+  function noise(dur, vol, f0, f1, delay) {
+    var c = ensure(); if (!c || !enabled || !noiseBuf) return;
+    var t = c.currentTime + (delay || 0);
+    var s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = noiseBuf;
+    fl.type = 'bandpass';
+    fl.frequency.setValueAtTime(f0, t);
+    fl.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
+    fl.Q.value = 1.2;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(fl); fl.connect(g); g.connect(master);
+    s.start(t); s.stop(t + dur + 0.02);
+  }
+
+  var SFX = {
+    click: function () { tone('square', 880, 700, 0.05, 0.06); },
+    move: function (n) { tone('sine', 300 + (n % 6) * 18, 230, 0.07, 0.14); },
+    wait: function () { tone('sine', 190, 170, 0.05, 0.07); },
+    bump: function () { tone('square', 110, 80, 0.08, 0.09); },
+    plateOn: function () { tone('triangle', 520, 780, 0.1, 0.12); },
+    plateOff: function () { tone('triangle', 560, 330, 0.1, 0.08); },
+    doorOpen: function () { noise(0.18, 0.12, 400, 1800); tone('sawtooth', 160, 420, 0.16, 0.05); },
+    doorClose: function () { noise(0.16, 0.1, 1600, 300); tone('sawtooth', 380, 140, 0.14, 0.05); },
+    echo: function () {
+      noise(0.5, 0.16, 300, 3200);
+      tone('sawtooth', 180, 1100, 0.45, 0.07);
+      tone('sine', 880, 880, 0.3, 0.1, 0.42); tone('sine', 1320, 1320, 0.3, 0.08, 0.5);
+    },
+    tick: function () { tone('square', 620, 560, 0.03, 0.04); },
+    die: function () { noise(0.4, 0.22, 2400, 120); tone('sawtooth', 420, 55, 0.42, 0.14); },
+    win: function () {
+      var n = [523, 659, 784, 1047, 1319];
+      for (var i = 0; i < n.length; i++) tone('triangle', n[i], n[i], 0.28, 0.14, i * 0.09);
+      tone('sine', 1568, 1568, 0.5, 0.08, 0.5);
+    },
+    star: function (i) { tone('sine', 880 + i * 220, 880 + i * 220, 0.18, 0.12); },
+    pause: function () { tone('sine', 520, 520, 0.08, 0.1); tone('sine', 390, 390, 0.12, 0.1, 0.07); },
+    resume: function () { tone('sine', 390, 390, 0.08, 0.1); tone('sine', 520, 520, 0.12, 0.1, 0.07); },
+    reset: function () { noise(0.25, 0.12, 2000, 200); tone('sawtooth', 500, 120, 0.25, 0.06); }
+  };
+
+  root.LB = root.LB || {};
+  root.LB.Sound = {
+    unlock: unlock,
+    setEnabled: function (v) { enabled = !!v; },
+    isEnabled: function () { return enabled; },
+    play: function (name, arg) { try { if (SFX[name]) SFX[name](arg || 0); } catch (e) {} }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* ===========================================================================
+   LOOP BREAKER - game.js
+   Rendering (Canvas), input, UI flow, save data.  Rules live in engine.js.
+   =========================================================================== */
+(function () {
+  'use strict';
+  var LB = window.LB, E = LB.Engine, T = E.T, Snd = LB.Sound, LEVELS = LB.LEVELS;
+  var SAVE_KEY = 'loopbreaker.save.v1';
+  var DOOR_COL = ['#ffb020', '#b061ff', '#3dff9a'];
+  var GHOST_COL = ['#ff4fd8', '#ff9d3d', '#9dff4f', '#8fa8ff'];
+  var CAUSE_TXT = {
+    echo: 'HIT YOUR ECHO', spikes: 'IMPALED ON SPIKES', laser: 'PULSE TRAP FIRED',
+    crush: 'CRUSHED BY A DOOR', time: 'OUT OF TIME'
+  };
+
+  function $(id) { return document.getElementById(id); }
+  var els = {};
+  [
+    'game-screen', 'title-screen', 'levels-screen', 'howto-screen', 'pause-screen', 'win-screen', 'final-screen', 'confirm-screen',
+    'cv', 'stage', 'toast', 'lvl-num', 'lvl-name', 'st-loop', 'st-moves', 'st-fails', 'st-score', 'st-best', 'timeline', 'hint',
+    'btn-echo', 'btn-sound', 'btn-pause', 'btn-menu', 'btn-retry', 'btn-reset', 'level-grid', 'levels-total', 'title-foot',
+    'win-title', 'win-stars', 'win-moves', 'win-par', 'win-fails', 'win-score', 'win-best', 'win-newbest', 'btn-next',
+    'final-score', 'final-stars', 'btn-title-sound', 'btn-pause-sound', 'btn-pause-trails'
+  ].forEach(function (id) { els[id] = $(id); });
+  var cv = els.cv, ctx = cv.getContext('2d');
+
+  /* ------------------------------------------------------------ save data */
+  var save = { v: 1, unlocked: 1, best: {}, stars: {}, moves: {}, sound: true, trails: true };
+  function loadSave() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        var s = JSON.parse(raw);
+        if (s && s.v === 1) {
+          save.unlocked = Math.max(1, Math.min(LEVELS.length, s.unlocked | 0));
+          save.best = s.best || {}; save.stars = s.stars || {}; save.moves = s.moves || {};
+          save.sound = s.sound !== false; save.trails = s.trails !== false;
+        }
+      }
+    } catch (e) { /* private mode etc: play without saving */ }
+  }
+  function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+  function totalScore() { var t = 0; for (var k in save.best) t += save.best[k] | 0; return t; }
+  function totalStars() { var t = 0; for (var k in save.stars) t += save.stars[k] | 0; return t; }
+
+  /* ------------------------------------------------------------ state */
+  var mode = 'title';       // title levels howto game pause win final confirm
+  var prevMode = 'title';   // where overlays return to
+  var levelIdx = 0, level = null, game = null;
+  var layout = { cell: 40, ox: 0, oy: 0, w: 0, h: 0, dpr: 1 };
+  var vis = { px: 0, py: 0, ghosts: [] };      // smoothed visual positions (in cell units)
+  var fx = { parts: [], shake: 0, rings: [], flash: 0, bump: null, deadAt: 0, winAt: 0 };
+  var lastMoveTime = 0, winTimer = 0, prevDoorState = [false, false, false];
+  var lastTs = 0, clock = 0;
+
+  /* ------------------------------------------------------------ helpers */
+  function cx(i) { return i % level.w; }
+  function cy(i) { return (i / level.w) | 0; }
+  function toast(msg, kind, ms) {
+    var t = els.toast;
+    t.textContent = msg; t.className = 'show ' + (kind || 'info');
+    clearTimeout(toast._t);
+    if (ms !== 0) toast._t = setTimeout(function () { t.className = ''; }, ms || 1400);
+  }
+  function hideToast() { clearTimeout(toast._t); els.toast.className = ''; }
+  function show(id) { els[id].classList.remove('hidden'); }
+  function hide(id) { els[id].classList.add('hidden'); }
+  function setMode(m) {
+    mode = m;
+    ['title-screen', 'levels-screen', 'howto-screen', 'pause-screen', 'win-screen', 'final-screen', 'confirm-screen'].forEach(hide);
+    if (m === 'title') show('title-screen');
+    else if (m === 'levels') show('levels-screen');
+    else if (m === 'howto') show('howto-screen');
+    else if (m === 'pause') show('pause-screen');
+    else if (m === 'win') show('win-screen');
+    else if (m === 'final') show('final-screen');
+    else if (m === 'confirm') show('confirm-screen');
+    if (m === 'game' || m === 'pause' || m === 'win' || m === 'final' || (m === 'howto' && prevMode === 'pause') || (m === 'confirm' && prevMode === 'levels')) {
+      if (m === 'confirm') { /* keep whichever screen was behind */ }
+    }
+    var inGame = (m === 'game' || m === 'pause' || m === 'win' || m === 'final' || (m === 'howto' && prevMode === 'pause'));
+    if (inGame) show('game-screen'); else hide('game-screen');
+    if (m === 'game') setTimeout(resize, 0);
+    refreshSoundButtons();
+  }
+
+  /* ------------------------------------------------------------ sound toggles */
+  function refreshSoundButtons() {
+    var on = Snd.isEnabled();
+    els['btn-title-sound'].textContent = 'SOUND: ' + (on ? 'ON' : 'OFF');
+    els['btn-pause-sound'].textContent = 'SOUND: ' + (on ? 'ON' : 'OFF');
+    els['btn-pause-trails'].textContent = 'ECHO TRAILS: ' + (save.trails ? 'ON' : 'OFF');
+    var use = els['btn-sound'].querySelector('use');
+    use.setAttribute('href', on ? '#i-sound' : '#i-mute');
+    els['btn-sound'].classList.toggle('off', !on);
+  }
+  function toggleSound() {
+    Snd.unlock();
+    save.sound = !save.sound; Snd.setEnabled(save.sound); writeSave(); refreshSoundButtons();
+    if (save.sound) Snd.play('click');
+  }
+  function toggleTrails() { save.trails = !save.trails; writeSave(); refreshSoundButtons(); Snd.play('click'); }
+
+  /* ------------------------------------------------------------ level start */
+  function startLevel(i) {
+    levelIdx = Math.max(0, Math.min(LEVELS.length - 1, i));
+    level = E.parseLevel(LEVELS[levelIdx]);
+    game = new E.Game(level);
+    clearTimeout(winTimer);
+    fx.parts.length = 0; fx.rings.length = 0; fx.shake = 0; fx.flash = 0; fx.bump = null; fx.deadAt = 0;
+    snapVisuals(); syncDoors();
+    els['lvl-num'].textContent = 'LEVEL ' + (levelIdx + 1) + ' / ' + LEVELS.length;
+    els['lvl-name'].textContent = level.name;
+    els.hint.textContent = level.hint;
+    buildTimeline();
+    hideToast();
+    setMode('game');
+    resize();
+    updateHud();
+    if (levelIdx === 0 && !save.best[0]) toast('ARROWS / WASD / SWIPE TO MOVE', 'info', 2600);
+  }
+
+  function snapVisuals() {
+    vis.px = cx(game.pos); vis.py = cy(game.pos);
+    vis.ghosts = game.ghosts.map(function (g) { return { x: cx(g[game.step]), y: cy(g[game.step]) }; });
+  }
+  function doorStates() {
+    var s = game.status === 'play' ? Math.min(game.step + 1, level.loop) : game.step, r = [false, false, false];
+    for (var c = 0; c < 3; c++) if (level.doors[c].length) r[c] = game.doorOpenAt(c, s);
+    return r;
+  }
+  function syncDoors() { prevDoorState = doorStates(); }
+
+  /* ------------------------------------------------------------ HUD */
+  function bump(el) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+  var lastHud = {};
+  function updateHud() {
+    var loops = level.maxLoops, cur = game.loopIdx + 1;
+    var sc = E.score(level, game.moves, game.fails);
+    var vals = {
+      'st-loop': cur + '/' + loops, 'st-moves': String(game.moves), 'st-fails': String(game.fails), 'st-score': String(sc),
+      'st-best': save.best[levelIdx] ? String(save.best[levelIdx]) : '-'
+    };
+    for (var k in vals) {
+      if (lastHud[k] !== vals[k]) {
+        els[k].textContent = vals[k];
+        if (k === 'st-loop' || k === 'st-fails') bump(els[k]);
+        lastHud[k] = vals[k];
+      }
+    }
+    /* timeline */
+    var kids = els.timeline.children, fin = game.isFinalLoop();
+    els.timeline.classList.toggle('final', fin);
+    els.timeline.classList.toggle('warn', game.status === 'play' && level.loop - game.step <= 3);
+    for (var i = 0; i < kids.length; i++) {
+      kids[i].className = i < game.step ? 'done' : (i === game.step ? 'now' : '');
+    }
+    /* echo button */
+    var b = els['btn-echo'], span = b.querySelector('span'), sm = b.querySelector('small');
+    if (fin) { b.disabled = true; span.textContent = 'FINAL'; sm.textContent = 'last loop: reach the exit'; }
+    else { b.disabled = (game.step < 1 || game.status !== 'play'); span.textContent = 'ECHO'; sm.textContent = 'end loop now'; }
+  }
+  function buildTimeline() {
+    var h = '';
+    for (var i = 0; i < level.loop; i++) h += '<i></i>';
+    els.timeline.innerHTML = h;
+  }
+
+  /* ------------------------------------------------------------ moving */
+  function tryMove(dir, fromRepeat) {
+    if (mode !== 'game' || !game) return;
+    Snd.unlock();
+    var now = performance.now();
+    if (fromRepeat && now - lastMoveTime < 95) return;
+
+    if (game.status === 'dead') {            /* any input restarts the loop */
+      if (now - fx.deadAt < 280) return;
+      retryLoop(); return;
+    }
+    if (game.status !== 'play') return;
+    lastMoveTime = now;
+
+    var ev = game.move(dir);
+    handleEvent(ev, dir);
+  }
+
+  function handleEvent(ev, dir) {
+    if (ev.type === 'none') return;
+    if (ev.type === 'blocked') {
+      Snd.play('bump');
+      var d = E.DIRS[dir];
+      fx.bump = { dx: d[0], dy: d[1], t: 0 };
+      if (ev.door) toast('DOOR IS LOCKED', 'info', 900);
+      return;
+    }
+    var stepNow = game.step;
+    if (ev.type === 'loop') {
+      Snd.play('echo');
+      fx.flash = 1;
+      fx.rings.push({ x: cx(level.start), y: cy(level.start), t: 0, col: GHOST_COL[(game.ghosts.length - 1) % 4] });
+      burst(cx(ev.to), cy(ev.to), GHOST_COL[(game.ghosts.length - 1) % 4], 26);
+      snapVisuals(); syncDoors();
+      toast('LOOP ' + (game.loopIdx + 1) + ' - ECHO ' + game.ghosts.length + ' CREATED', 'info', 1500);
+      updateHud();
+      return;
+    }
+    if (ev.wait) Snd.play('wait'); else Snd.play('move', stepNow);
+    if (!ev.wait && level.tile[ev.to] === T.PLATE) Snd.play('plateOn');
+    else if (!ev.wait && level.tile[ev.from] === T.PLATE) Snd.play('plateOff');
+
+    var ds = doorStates();
+    for (var c = 0; c < 3; c++) {
+      if (ds[c] !== prevDoorState[c] && level.doors[c].length) Snd.play(ds[c] ? 'doorOpen' : 'doorClose');
+    }
+    prevDoorState = ds;
+
+    if (ev.type === 'dead') {
+      fx.deadAt = performance.now();
+      fx.shake = 1;
+      burst(cx(ev.to), cy(ev.to), '#ff3d5a', 34);
+      Snd.play('die');
+      toast((CAUSE_TXT[ev.cause] || 'FAILED') + '  -  PRESS ANY MOVE TO RETRY', 'bad', 0);
+    } else if (ev.type === 'won') {
+      burst(cx(ev.to), cy(ev.to), '#38f0ff', 40); burst(cx(ev.to), cy(ev.to), '#ffffff', 20);
+      fx.rings.push({ x: cx(ev.to), y: cy(ev.to), t: 0, col: '#38f0ff' });
+      Snd.play('win');
+      fx.winAt = performance.now();
+      winTimer = setTimeout(showWin, 750);
+    }
+    updateHud();
+  }
+
+  function doEcho() {
+    if (mode !== 'game' || !game) return;
+    Snd.unlock();
+    if (game.status === 'dead') { retryLoop(); return; }
+    if (game.status !== 'play' || game.isFinalLoop()) { if (game.isFinalLoop()) toast('FINAL LOOP - NO MORE ECHOES', 'info', 1100); return; }
+    if (game.step < 1) { toast('MOVE FIRST, THEN ECHO', 'info', 1000); return; }
+    var idx = game.loopIdx, ev = null, guard = 0;
+    while (game.loopIdx === idx && game.status === 'play' && guard++ < 500) {
+      ev = game.move('W');
+      if (ev.type === 'dead' || ev.type === 'won') break;
+    }
+    if (ev) handleEvent(ev, 'W');
+    else updateHud();
+  }
+
+  function retryLoop() {
+    if (mode !== 'game' || !game || game.status === 'won') return;
+    clearTimeout(winTimer);
+    game.retryLoop();
+    snapVisuals(); syncDoors(); hideToast();
+    fx.flash = .5;
+    Snd.play('reset');
+    updateHud();
+  }
+  function restartLevel() {
+    if (mode !== 'game' && mode !== 'pause') return;
+    clearTimeout(winTimer);
+    game.reset();
+    snapVisuals(); syncDoors(); hideToast(); fx.flash = .6;
+    Snd.play('reset');
+    if (mode === 'pause') setMode('game');
+    updateHud();
+  }
+
+  /* ------------------------------------------------------------ win / save */
+  function showWin() {
+    if (!game || game.status !== 'won') return;
+    var sc = E.score(level, game.moves, game.fails), st = E.stars(level, game.moves, game.fails);
+    var prev = save.best[levelIdx] | 0, isBest = sc > prev;
+    if (isBest) save.best[levelIdx] = sc;
+    if (st > (save.stars[levelIdx] | 0)) save.stars[levelIdx] = st;
+    if (!save.moves[levelIdx] || game.moves < save.moves[levelIdx]) save.moves[levelIdx] = game.moves;
+    if (levelIdx + 2 > save.unlocked) save.unlocked = Math.min(LEVELS.length, levelIdx + 2);
+    writeSave();
+    var last = levelIdx === LEVELS.length - 1;
+    els['win-title'].textContent = st === 3 ? 'PERFECT LOOP' : 'LOOP BROKEN';
+    els['win-moves'].textContent = game.moves; els['win-par'].textContent = level.par;
+    els['win-fails'].textContent = game.fails; els['win-score'].textContent = sc;
+    els['win-best'].textContent = save.best[levelIdx];
+    els['win-newbest'].classList.toggle('hidden', !(isBest && prev > 0));
+    els['btn-next'].textContent = last ? 'FINISH' : 'NEXT LEVEL';
+    var h = '';
+    for (var i = 0; i < 3; i++) h += '<svg class="' + (i < st ? 'on' : 'off') + '" style="animation-delay:' + (i * 0.22 + 0.15) + 's"><use href="#i-star"/></svg>';
+    els['win-stars'].innerHTML = h;
+    for (var j = 0; j < st; j++) (function (n) { setTimeout(function () { if (mode === 'win') Snd.play('star', n); }, 200 + n * 220); })(j);
+    setMode('win');
+  }
+  function nextLevel() {
+    if (levelIdx >= LEVELS.length - 1) {
+      els['final-score'].textContent = totalScore(); els['final-stars'].textContent = totalStars() + ' / ' + LEVELS.length * 3;
+      setMode('final');
+    } else startLevel(levelIdx + 1);
+  }
+
+  /* ------------------------------------------------------------ menus */
+  function buildLevelGrid() {
+    var h = '', i, done, locked, st, s;
+    for (i = 0; i < LEVELS.length; i++) {
+      locked = i + 1 > save.unlocked; done = !!save.best[i]; st = save.stars[i] | 0;
+      s = '';
+      for (var k = 0; k < 3; k++) s += '<svg class="' + (k < st ? 'on' : '') + '"><use href="#i-star"/></svg>';
+      h += '<button class="lv' + (done ? ' done' : '') + (i + 1 === save.unlocked && !done ? ' cur' : '') + '" data-lv="' + i + '"' + (locked ? ' disabled' : '') + '>' +
+        (locked ? '<span class="lk"><svg><use href="#i-lock"/></svg></span>' : '<b>' + (i + 1) + '</b>') +
+        '<small>' + (locked ? 'LOCKED' : LEVELS[i].name) + '</small>' + (locked ? '' : '<span class="st">' + s + '</span>') + '</button>';
+    }
+    els['level-grid'].innerHTML = h;
+    els['levels-total'].textContent = 'STARS ' + totalStars() + '/' + LEVELS.length * 3 + '   -   TOTAL SCORE ' + totalScore();
+  }
+  function openLevels(from) { prevMode = from || 'title'; buildLevelGrid(); setMode('levels'); }
+  function refreshTitle() {
+    els['title-foot'].textContent = (totalScore() ? 'TOTAL SCORE ' + totalScore() + '  -  ' : '') + 'LEVEL ' + Math.min(save.unlocked, LEVELS.length) + '/' + LEVELS.length;
+  }
+  function toTitle() { prevMode = 'title'; refreshTitle(); setMode('title'); }
+  function pauseGame() {
+    if (mode !== 'game') return;
+    Snd.play('pause'); prevMode = 'game'; setMode('pause');
+  }
+  function resumeGame() { if (mode === 'pause') { Snd.play('resume'); setMode('game'); } }
+
+  function wire(id, fn) {
+    els[id] = els[id] || $(id);
+    els[id].addEventListener('click', function (e) { Snd.unlock(); fn(e); });
+  }
+  function wireAll() {
+    wire('btn-play', function () { Snd.play('click'); startLevel(Math.min(save.unlocked, LEVELS.length) - 1); });
+    wire('btn-levels', function () { Snd.play('click'); openLevels('title'); });
+    wire('btn-howto', function () { Snd.play('click'); prevMode = 'title'; setMode('howto'); });
+    wire('btn-title-sound', toggleSound);
+    wire('btn-levels-back', function () { Snd.play('click'); if (prevMode === 'pause' || prevMode === 'game') { setMode('pause'); } else toTitle(); });
+    wire('btn-wipe', function () { Snd.play('click'); setMode('confirm'); show('levels-screen'); });
+    wire('btn-confirm-yes', function () {
+      save.unlocked = 1; save.best = {}; save.stars = {}; save.moves = {}; writeSave();
+      Snd.play('reset'); hide('confirm-screen'); buildLevelGrid(); mode = 'levels'; refreshTitle();
+    });
+    wire('btn-confirm-no', function () { Snd.play('click'); hide('confirm-screen'); mode = 'levels'; });
+    wire('btn-howto-back', function () {
+      Snd.play('click');
+      if (prevMode === 'pause') { setMode('pause'); } else toTitle();
+    });
+    wire('level-grid', function (e) {
+      var b = e.target.closest ? e.target.closest('.lv') : null;
+      if (!b || b.disabled) return;
+      Snd.play('click'); startLevel(+b.getAttribute('data-lv'));
+    });
+    wire('btn-menu', function () { Snd.play('click'); if (mode === 'game') { prevMode = 'game'; openLevelsFromGame(); } });
+    wire('btn-retry', retryLoop);
+    wire('btn-reset', restartLevel);
+    wire('btn-sound', toggleSound);
+    wire('btn-pause', function () { if (mode === 'game') pauseGame(); else if (mode === 'pause') resumeGame(); });
+    wire('btn-echo', doEcho);
+    wire('btn-resume', resumeGame);
+    wire('btn-pause-retry', function () { setMode('game'); retryLoop(); });
+    wire('btn-pause-reset', restartLevel);
+    wire('btn-pause-howto', function () { Snd.play('click'); prevMode = 'pause'; setMode('howto'); });
+    wire('btn-pause-levels', function () { Snd.play('click'); openLevelsFromGame(); });
+    wire('btn-pause-sound', toggleSound);
+    wire('btn-pause-trails', toggleTrails);
+    wire('btn-next', function () { Snd.play('click'); nextLevel(); });
+    wire('btn-replay', function () { Snd.play('click'); startLevel(levelIdx); });
+    wire('btn-win-levels', function () { Snd.play('click'); openLevels('title'); });
+    wire('btn-final-levels', function () { Snd.play('click'); openLevels('title'); });
+    wire('btn-final-title', function () { Snd.play('click'); toTitle(); });
+  }
+  function openLevelsFromGame() {
+    prevMode = 'title'; buildLevelGrid(); setMode('levels');
+  }
+
+  /* ------------------------------------------------------------ input */
+  var KEYMAP = {
+    ArrowUp: 'U', ArrowDown: 'D', ArrowLeft: 'L', ArrowRight: 'R', w: 'U', s: 'D', a: 'L', d: 'R',
+    W: 'U', S: 'D', A: 'L', D: 'R', ' ': 'W', Spacebar: 'W', '.': 'W'
+  };
+  window.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var k = e.key;
+    if (k === 'm' || k === 'M') { toggleSound(); return; }
+    if (mode === 'game') {
+      if (KEYMAP[k]) { e.preventDefault(); tryMove(KEYMAP[k], e.repeat); return; }
+      if (k === 'Enter' || k === 'e' || k === 'E') { e.preventDefault(); if (!e.repeat) doEcho(); return; }
+      if ((k === 'r' || k === 'R') && !e.repeat) { e.preventDefault(); if (e.shiftKey) restartLevel(); else retryLoop(); return; }
+      if ((k === 'p' || k === 'P' || k === 'Escape') && !e.repeat) { e.preventDefault(); pauseGame(); return; }
+    } else if (mode === 'pause') {
+      if (k === 'p' || k === 'P' || k === 'Escape' || k === 'Enter') { e.preventDefault(); resumeGame(); }
+    } else if (mode === 'win') {
+      if (k === 'Enter' || k === ' ') { e.preventDefault(); nextLevel(); }
+    } else if (mode === 'title') {
+      if (k === 'Enter') { e.preventDefault(); startLevel(Math.min(save.unlocked, LEVELS.length) - 1); }
+    } else if (mode === 'levels' || mode === 'howto') {
+      if (k === 'Escape') { if (mode === 'howto' && prevMode === 'pause') setMode('pause'); else toTitle(); }
+    }
+  });
+
+  /* on-screen pad (hold to repeat) */
+  function wirePad() {
+    var pads = document.querySelectorAll('.pad');
+    Array.prototype.forEach.call(pads, function (b) {
+      var dir = b.getAttribute('data-dir'), timer = 0, rep = 0;
+      function stop() { clearTimeout(timer); clearInterval(rep); b.classList.remove('down'); }
+      b.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        try { b.setPointerCapture(e.pointerId); } catch (er) {}
+        b.classList.add('down');
+        tryMove(dir, false);
+        clearTimeout(timer); clearInterval(rep);
+        timer = setTimeout(function () { rep = setInterval(function () { tryMove(dir, true); }, 120); }, 280);
+      });
+      ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'].forEach(function (n) { b.addEventListener(n, stop); });
+      b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      b.addEventListener('click', function (e) { e.preventDefault(); });
+    });
+  }
+
+  /* swipe on the board */
+  function wireSwipe() {
+    var sx = 0, sy = 0, active = false, id = -1;
+    els.stage.addEventListener('pointerdown', function (e) {
+      if (mode !== 'game') return;
+      Snd.unlock();
+      active = true; id = e.pointerId; sx = e.clientX; sy = e.clientY;
+      if (game && game.status === 'dead') { tryMove('W', false); active = false; }   /* tap to retry */
+    });
+    els.stage.addEventListener('pointermove', function (e) {
+      if (!active || e.pointerId !== id || mode !== 'game') return;
+      var dx = e.clientX - sx, dy = e.clientY - sy, ax = Math.abs(dx), ay = Math.abs(dy), th = 26;
+      if (ax < th && ay < th) return;
+      tryMove(ax > ay ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U'), false);
+      sx = e.clientX; sy = e.clientY;                 /* allow chained swipes without lifting */
+    });
+    function end(e) { if (e.pointerId === id) active = false; }
+    els.stage.addEventListener('pointerup', end);
+    els.stage.addEventListener('pointercancel', end);
+    els.stage.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+
+  document.addEventListener('visibilitychange', function () { if (document.hidden && mode === 'game') pauseGame(); });
+  window.addEventListener('blur', function () { if (mode === 'game') pauseGame(); });
+  document.addEventListener('touchmove', function (e) { if (mode === 'game') e.preventDefault(); }, { passive: false });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+
+  /* ------------------------------------------------------------ rendering */
+  function resize() {
+    if (!level) return;
+    var r = els.stage.getBoundingClientRect();
+    var dpr = Math.min(window.devicePixelRatio || 1, 3);
+    var w = Math.max(10, Math.floor(r.width)), h = Math.max(10, Math.floor(r.height));
+    cv.width = Math.floor(w * dpr); cv.height = Math.floor(h * dpr);
+    var pad = 10;
+    var cell = Math.floor(Math.min((w - pad * 2) / level.w, (h - pad * 2) / level.h));
+    cell = Math.max(12, cell);
+    layout = { cell: cell, ox: Math.floor((w - cell * level.w) / 2), oy: Math.floor((h - cell * level.h) / 2), w: w, h: h, dpr: dpr };
+  }
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', function () { setTimeout(resize, 150); });
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(els.stage);
+
+  function burst(x, y, col, n) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * 6.283, s = 1.2 + Math.random() * 4.2;
+      fx.parts.push({ x: x + .5, y: y + .5, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, dec: .9 + Math.random() * 1.4, col: col, r: .04 + Math.random() * .07 });
+    }
+  }
+  function rr(c, x, y, w, h, r) {
+    c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h); c.lineTo(x + r, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - r); c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath();
+  }
+
+  function update(dt) {
+    clock += dt;
+    var k = 1 - Math.exp(-dt * 26), i;
+    vis.px += (cx(game.pos) - vis.px) * k; vis.py += (cy(game.pos) - vis.py) * k;
+    for (i = 0; i < game.ghosts.length; i++) {
+      var g = game.ghosts[i], t = g[Math.min(game.step, g.length - 1)];
+      if (!vis.ghosts[i]) vis.ghosts[i] = { x: cx(t), y: cy(t) };
+      vis.ghosts[i].x += (cx(t) - vis.ghosts[i].x) * k; vis.ghosts[i].y += (cy(t) - vis.ghosts[i].y) * k;
+    }
+    for (i = fx.parts.length - 1; i >= 0; i--) {
+      var p = fx.parts[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= (1 - dt * 2.2); p.vy *= (1 - dt * 2.2); p.life -= p.dec * dt;
+      if (p.life <= 0) fx.parts.splice(i, 1);
+    }
+    for (i = fx.rings.length - 1; i >= 0; i--) { fx.rings[i].t += dt * 1.6; if (fx.rings[i].t >= 1) fx.rings.splice(i, 1); }
+    fx.shake = Math.max(0, fx.shake - dt * 3.2);
+    fx.flash = Math.max(0, fx.flash - dt * 2.4);
+    if (fx.bump) { fx.bump.t += dt * 7; if (fx.bump.t >= 1) fx.bump = null; }
+  }
+
+  function draw() {
+    var L = layout, c = ctx, cell = L.cell, i, x, y;
+    c.setTransform(L.dpr, 0, 0, L.dpr, 0, 0);
+    c.clearRect(0, 0, L.w, L.h);
+    var sh = fx.shake * 7 * cell / 40, shx = (Math.random() - .5) * sh, shy = (Math.random() - .5) * sh;
+    c.save();
+    c.translate(L.ox + shx, L.oy + shy);
+
+    var playing = game.status === 'play';
+    var nextStep = playing ? Math.min(game.step + 1, level.loop) : game.step;
+    var open = doorStates();
+    var plateLit = [false, false, false];
+    for (i = 0; i < 3; i++) {
+      var pl = level.plates[i];
+      for (var q = 0; q < pl.length; q++) {
+        for (var g = 0; g < game.ghosts.length; g++) if (game.ghosts[g][nextStep] === pl[q]) plateLit[i] = true;
+      }
+    }
+
+    /* tiles */
+    for (y = 0; y < level.h; y++) for (x = 0; x < level.w; x++) {
+      i = y * level.w + x;
+      var t = level.tile[i], px = x * cell, py = y * cell, m = Math.max(1, cell * .04);
+      if (t === T.WALL) {
+        rr(c, px + m, py + m, cell - m * 2, cell - m * 2, cell * .16);
+        var wg = c.createLinearGradient(px, py, px, py + cell); wg.addColorStop(0, '#1b2750'); wg.addColorStop(1, '#0d1430');
+        c.fillStyle = wg; c.fill();
+        c.strokeStyle = 'rgba(90,140,255,.5)'; c.lineWidth = 1; c.stroke();
+        continue;
+      }
+      /* floor */
+      rr(c, px + m, py + m, cell - m * 2, cell - m * 2, cell * .14);
+      c.fillStyle = 'rgba(14,26,58,.85)'; c.fill();
+      c.strokeStyle = 'rgba(56,240,255,.13)'; c.lineWidth = 1; c.stroke();
+
+      if (t === T.SPIKE) drawSpikes(c, px, py, cell);
+      else if (t === T.PULSE_ODD || t === T.PULSE_EVEN) drawPulse(c, px, py, cell, t, game.laserArmed(i) && playing);
+      else if (t === T.PLATE) drawPlate(c, px, py, cell, DOOR_COL[level.color[i]], plateLit[level.color[i]]);
+      else if (t === T.DOOR) drawDoor(c, px, py, cell, DOOR_COL[level.color[i]], open[level.color[i]]);
+      if (i === level.start) {
+        c.strokeStyle = 'rgba(56,240,255,.45)'; c.lineWidth = 1.5; c.setLineDash([cell * .1, cell * .1]);
+        c.beginPath(); c.arc(px + cell / 2, py + cell / 2, cell * .36, 0, 6.283); c.stroke(); c.setLineDash([]);
+      }
+      if (i === level.exit) drawExit(c, px, py, cell);
+    }
+
+    /* echo trails (full recorded paths) */
+    if (save.trails) {
+      for (var gi = 0; gi < game.ghosts.length; gi++) {
+        var gp = game.ghosts[gi], col = GHOST_COL[gi % 4];
+        c.strokeStyle = col; c.globalAlpha = .22; c.lineWidth = Math.max(2, cell * .08); c.lineJoin = 'round'; c.lineCap = 'round';
+        c.beginPath();
+        for (var s = 0; s < gp.length; s++) {
+          var gx = cx(gp[s]) * cell + cell / 2, gy = cy(gp[s]) * cell + cell / 2;
+          if (s === 0) c.moveTo(gx, gy); else c.lineTo(gx, gy);
+        }
+        c.stroke(); c.globalAlpha = 1;
+      }
+    }
+
+    /* loop rings */
+    for (i = 0; i < fx.rings.length; i++) {
+      var rg = fx.rings[i];
+      c.globalAlpha = 1 - rg.t; c.strokeStyle = rg.col; c.lineWidth = 3;
+      c.beginPath(); c.arc(rg.x * cell + cell / 2, rg.y * cell + cell / 2, cell * (.3 + rg.t * 3), 0, 6.283); c.stroke(); c.globalAlpha = 1;
+    }
+
+    /* ghosts */
+    for (i = 0; i < game.ghosts.length; i++) {
+      var v = vis.ghosts[i]; if (!v) continue;
+      drawActor(c, v.x * cell, v.y * cell, cell, GHOST_COL[i % 4], .62, true, i + 1);
+    }
+
+    /* player */
+    var bx = 0, by = 0;
+    if (fx.bump) { var bb = Math.sin(fx.bump.t * Math.PI) * cell * .14; bx = fx.bump.dx * bb; by = fx.bump.dy * bb; }
+    if (game.status === 'dead') {
+      var dk = Math.max(0, 1 - (performance.now() - fx.deadAt) / 500);
+      if (dk > 0) drawActor(c, vis.px * cell, vis.py * cell, cell, '#ff3d5a', dk, false, 0);
+    } else if (game.status === 'won') {
+      var wk = Math.max(0, 1 - (performance.now() - fx.winAt) / 600);
+      if (wk > 0) drawActor(c, vis.px * cell, vis.py * cell, cell * (.5 + .5 * wk), '#38f0ff', wk, false, 0, cell * (1 - wk) * .25);
+    } else {
+      drawActor(c, vis.px * cell + bx, vis.py * cell + by, cell, '#38f0ff', 1, false, 0);
+    }
+
+    /* particles */
+    for (i = 0; i < fx.parts.length; i++) {
+      var p = fx.parts[i];
+      c.globalAlpha = Math.max(0, p.life); c.fillStyle = p.col;
+      c.beginPath(); c.arc(p.x * cell, p.y * cell, Math.max(1.5, p.r * cell), 0, 6.283); c.fill();
+    }
+    c.globalAlpha = 1;
+    c.restore();
+
+    if (fx.flash > 0) {
+      c.fillStyle = 'rgba(255,79,216,' + (fx.flash * .22).toFixed(3) + ')'; c.fillRect(0, 0, L.w, L.h);
+    }
+  }
+
+  function drawSpikes(c, px, py, cell) {
+    var n = 3, w = (cell * .8) / n, base = py + cell * .82, top = py + cell * .2;
+    c.fillStyle = '#ff3d5a'; c.shadowColor = '#ff3d5a'; c.shadowBlur = cell * .25;
+    for (var k = 0; k < n; k++) {
+      var x0 = px + cell * .1 + k * w;
+      c.beginPath(); c.moveTo(x0, base); c.lineTo(x0 + w / 2, top); c.lineTo(x0 + w, base); c.closePath(); c.fill();
+    }
+    c.shadowBlur = 0;
+  }
+  function drawPulse(c, px, py, cell, t, armed) {
+    var cxm = px + cell / 2, cym = py + cell / 2, pulse = .5 + .5 * Math.sin(clock * 12);
+    var col = armed ? '#ff3d5a' : '#7a3b55';
+    if (armed) { c.fillStyle = 'rgba(255,61,90,' + (.18 + pulse * .16).toFixed(3) + ')'; rr(c, px + cell * .08, py + cell * .08, cell * .84, cell * .84, cell * .14); c.fill(); }
+    c.strokeStyle = col; c.lineWidth = Math.max(2, cell * .07);
+    if (armed) { c.shadowColor = '#ff3d5a'; c.shadowBlur = cell * .3; }
+    rr(c, px + cell * .2, py + cell * .2, cell * .6, cell * .6, cell * .1); c.stroke();
+    c.shadowBlur = 0;
+    c.fillStyle = col;
+    if (t === T.PULSE_ODD) { c.beginPath(); c.arc(cxm, cym, cell * .09, 0, 6.283); c.fill(); }
+    else { c.beginPath(); c.arc(cxm - cell * .1, cym, cell * .07, 0, 6.283); c.arc(cxm + cell * .1, cym, cell * .07, 0, 6.283); c.fill(); }
+  }
+  function drawPlate(c, px, py, cell, col, lit) {
+    var cxm = px + cell / 2, cym = py + cell / 2;
+    c.strokeStyle = col; c.lineWidth = Math.max(2, cell * .07); c.globalAlpha = lit ? 1 : .75;
+    if (lit) { c.shadowColor = col; c.shadowBlur = cell * .4; }
+    c.beginPath(); c.arc(cxm, cym, cell * .3, 0, 6.283); c.stroke();
+    c.shadowBlur = 0;
+    c.fillStyle = col; c.globalAlpha = lit ? .95 : .3;
+    c.beginPath(); c.arc(cxm, cym, cell * (lit ? .2 : .13), 0, 6.283); c.fill();
+    c.globalAlpha = 1;
+  }
+  function drawDoor(c, px, py, cell, col, open) {
+    var m = cell * .08;
+    if (open) {
+      c.strokeStyle = col; c.globalAlpha = .45; c.lineWidth = 2; c.setLineDash([cell * .12, cell * .1]);
+      rr(c, px + m, py + m, cell - m * 2, cell - m * 2, cell * .1); c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
+      return;
+    }
+    c.fillStyle = 'rgba(8,10,24,.95)'; rr(c, px + m, py + m, cell - m * 2, cell - m * 2, cell * .1); c.fill();
+    c.strokeStyle = col; c.lineWidth = Math.max(2, cell * .06); c.shadowColor = col; c.shadowBlur = cell * .2;
+    rr(c, px + m, py + m, cell - m * 2, cell - m * 2, cell * .1); c.stroke();
+    c.lineWidth = Math.max(2, cell * .08);
+    for (var k = 1; k <= 3; k++) { c.beginPath(); c.moveTo(px + cell * k / 4, py + cell * .18); c.lineTo(px + cell * k / 4, py + cell * .82); c.stroke(); }
+    c.shadowBlur = 0;
+  }
+  function drawExit(c, px, py, cell) {
+    var cxm = px + cell / 2, cym = py + cell / 2;
+    c.save(); c.translate(cxm, cym);
+    var g = c.createRadialGradient(0, 0, 0, 0, 0, cell * .5);
+    g.addColorStop(0, 'rgba(61,255,154,.65)'); g.addColorStop(1, 'rgba(61,255,154,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, cell * .5, 0, 6.283); c.fill();
+    c.strokeStyle = '#3dff9a'; c.lineWidth = Math.max(2, cell * .06);
+    for (var k = 0; k < 3; k++) {
+      c.save(); c.rotate(clock * (1.4 - k * .5) * (k % 2 ? -1 : 1));
+      c.beginPath(); c.arc(0, 0, cell * (.34 - k * .09), 0.4, 4.2); c.stroke(); c.restore();
+    }
+    c.restore();
+  }
+  function drawActor(c, x, y, cell, col, alpha, ghost, num, lift) {
+    var cxm = x + cell / 2, cym = y + cell / 2 - (lift || 0), s = cell * .62, r = cell * .16;
+    c.save();
+    c.globalAlpha = alpha;
+    if (ghost) {                       /* afterimage wobble */
+      c.globalAlpha = alpha * (.8 + .2 * Math.sin(clock * 6 + num));
+    }
+    c.shadowColor = col; c.shadowBlur = cell * (ghost ? .35 : .5);
+    rr(c, cxm - s / 2, cym - s / 2, s, s, r);
+    var g = c.createLinearGradient(cxm, cym - s / 2, cxm, cym + s / 2);
+    g.addColorStop(0, ghost ? col : '#c8fbff'); g.addColorStop(1, col);
+    c.fillStyle = g; c.fill();
+    c.shadowBlur = 0;
+    if (ghost) {
+      c.strokeStyle = '#fff'; c.globalAlpha = alpha * .8; c.lineWidth = 1.5; c.setLineDash([cell * .08, cell * .06]);
+      rr(c, cxm - s / 2, cym - s / 2, s, s, r); c.stroke(); c.setLineDash([]);
+      c.fillStyle = '#12061c'; c.globalAlpha = alpha; c.font = '800 ' + Math.floor(cell * .3) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(String(num), cxm, cym + cell * .01);
+    } else {
+      c.fillStyle = '#04101c';
+      c.beginPath(); c.arc(cxm - s * .18, cym - s * .05, s * .09, 0, 6.283); c.arc(cxm + s * .18, cym - s * .05, s * .09, 0, 6.283); c.fill();
+    }
+    c.restore();
+  }
+
+  function frame(ts) {
+    var dt = Math.min(.05, (ts - lastTs) / 1000 || 0);
+    lastTs = ts;
+    if (game && level && (mode === 'game' || mode === 'win' || mode === 'pause' || mode === 'final' || (mode === 'howto' && prevMode === 'pause') || mode === 'levels' && false)) {
+      if (mode !== 'pause') update(dt);
+      draw();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* ------------------------------------------------------------ boot */
+  function boot() {
+    loadSave();
+    Snd.setEnabled(save.sound);
+    wireAll(); wirePad(); wireSwipe();
+    refreshTitle(); refreshSoundButtons();
+    setMode('title');
+    requestAnimationFrame(frame);
+    /* tiny debug/test hook (no effect on play) */
+    window.LB.debug = {
+      get game() { return game; }, get level() { return level; }, get mode() { return mode; }, get save() { return save; },
+      startLevel: startLevel, tryMove: tryMove, doEcho: doEcho, retryLoop: retryLoop, showWin: showWin
+    };
+  }
+  boot();
+})();
+
+</script>
+</body>
+</html>
